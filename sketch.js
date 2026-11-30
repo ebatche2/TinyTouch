@@ -4080,12 +4080,14 @@ function traceResultPage() {
 
 // how each level changes the game
 //   lanes = how many lanes, speed = how fast the cones fall,
-//   gap = frames between cones (smaller = more cones)
+//   gap = frames between cones (smaller = more cones),
+//   aim = chance a cone drops in the lane the car is in right now (forces a dodge),
+//   pair = chance a second cone drops at the same time in another lane
 const CAR_LEVELS = [
-  { name: "Easy",   lanes: 2, speed: 2.6, gap: 85, color: "#7DD87A", dark: "#2EAD5B", stars: 1 },
-  { name: "Medium", lanes: 3, speed: 3.2, gap: 72, color: "#FFE07A", dark: "#D9A400", stars: 2 },
-  { name: "Hard",   lanes: 4, speed: 3.9, gap: 62, color: "#FFB27A", dark: "#E07020", stars: 3 },
-  { name: "Expert", lanes: 5, speed: 4.5, gap: 56, color: "#FF8A8A", dark: "#E5484D", stars: 4 }
+  { name: "Easy",   lanes: 2, speed: 2.6, gap: 85, aim: 0.30, pair: 0,    color: "#7DD87A", dark: "#2EAD5B", stars: 1 },
+  { name: "Medium", lanes: 3, speed: 3.3, gap: 70, aim: 0.45, pair: 0.15, color: "#FFE07A", dark: "#D9A400", stars: 2 },
+  { name: "Hard",   lanes: 4, speed: 4.2, gap: 58, aim: 0.60, pair: 0.30, color: "#FFB27A", dark: "#E07020", stars: 3 },
+  { name: "Expert", lanes: 5, speed: 5.0, gap: 50, aim: 0.70, pair: 0.40, color: "#FF8A8A", dark: "#E5484D", stars: 4 }
 ];
 
 // how many cones come in round 1, round 2 and round 3 of every level
@@ -4637,6 +4639,11 @@ function carPlayPage() {
     return (2 * n - 1) * pieceWidth;
   }
 
+  // which lane (1 = leftmost) the car is in or sliding toward
+  function carLane() {
+    return constrain(round((targetX / (width / cfg.lanes)) + 0.5), 1, cfg.lanes);
+  }
+
   function resetRound() {
     obstacles = [];
     spawned = 0;
@@ -4689,7 +4696,9 @@ function carPlayPage() {
 
     // a new cone on a schedule, in a random lane
     if (spawned < total && ticks >= 20 && (ticks - 20) % cfg.gap === 0) {
+      // harder levels often aim the cone at the lane the car is in right now
       let lane = floor(random(1, cfg.lanes + 1));
+      if (random() < cfg.aim) lane = carLane();
       obstacles.push({
         x: laneCenter(lane),
         y: -40,
@@ -4698,6 +4707,20 @@ function carPlayPage() {
         threatened: false
       });
       spawned++;
+
+      // sometimes a second cone comes down beside it (never fills every lane)
+      if (spawned < total && cfg.lanes >= 3 && random() < cfg.pair) {
+        let lane2 = lane;
+        while (lane2 === lane) lane2 = floor(random(1, cfg.lanes + 1));
+        obstacles.push({
+          x: laneCenter(lane2),
+          y: -40,
+          hit: false,
+          done: false,
+          threatened: false
+        });
+        spawned++;
+      }
     }
 
     for (let o of obstacles) {
