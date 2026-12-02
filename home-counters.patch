@@ -1,0 +1,136 @@
+diff --git a/index.html b/index.html
+index c238fc9..e38fdcc 100644
+--- a/index.html
++++ b/index.html
+@@ -15,6 +15,6 @@
+   <body>
+     <main>
+     </main>
+-    <script src="sketch.js?v=12"></script>
++    <script src="sketch.js?v=13"></script>
+   </body>
+ </html>
+diff --git a/sketch.js b/sketch.js
+index 9831c05..9ac017a 100644
+--- a/sketch.js
++++ b/sketch.js
+@@ -15,6 +15,37 @@
+ // The Google Form people fill out after playing (the "Give Feedback" button on the Home screen opens it)
+ const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/1zj5WUxsqXWPUQZik1R__T0A8L9M651tdLypHqhg80Ag/viewform";
+ 
++// ---------- Streak and exercise counters (saved in localStorage with the user info) ----------
++// saved fields: exercises (total finished), streak (days in a row), lastExerciseDate ("YYYY-MM-DD")
++
++// today's date as text; todayKey(-1) is yesterday
++function todayKey(daysAgo = 0) {
++  let d = new Date();
++  d.setDate(d.getDate() + daysAgo);
++  return d.getFullYear() + "-" +
++         String(d.getMonth() + 1).padStart(2, "0") + "-" +
++         String(d.getDate()).padStart(2, "0");
++}
++
++// call this once each time an exercise is finished (pass in the user object, then save it)
++function countExercise(u) {
++  u.exercises = (u.exercises || 0) + 1;
++  let today = todayKey(0);
++  if (u.lastExerciseDate !== today) {
++    // first exercise today: extend the streak if they also exercised yesterday, otherwise start over at 1
++    u.streak = (u.lastExerciseDate === todayKey(-1)) ? (u.streak || 0) + 1 : 1;
++    u.lastExerciseDate = today;
++  }
++}
++
++// the streak to show on Home: it is only still alive if the last exercise was today or yesterday
++function currentStreak(u) {
++  if (u.lastExerciseDate === todayKey(0) || u.lastExerciseDate === todayKey(-1)) {
++    return u.streak || 0;
++  }
++  return 0;
++}
++
+ let page = null;        // the page that is showing now
+ let nextPage = "home.html";   // the page to show next (start on Welcome)
+ 
+@@ -1729,13 +1760,15 @@ function homePage() {
+ 
+   // ---------- User info (change these later) ----------
+   let userName = "Jay";
++  let streak = 0;
++  let exercises = 0;
+   try {
+     // use the first name typed on the Create Account page, if there is one
+     let saved = JSON.parse(localStorage.getItem("tinyTouchUser")) || {};
+     if (saved.firstName) userName = saved.firstName;
++    streak = currentStreak(saved);
++    exercises = saved.exercises || 0;
+   } catch (e) {}
+-  let streak = 10;
+-  let exercises = 28;
+ 
+   // ---------- Things you can tap ----------
+   let items = [];
+@@ -1773,9 +1806,13 @@ function homePage() {
+ 
+       // stats
+       { id: "streak",    x: 20,  y: 175, w: 170, h: 72,
+-        msg: "🔥 " + streak + " days in a row! Keep it going, " + userName + "!" },
++        msg: streak === 0
++          ? "🔥 Finish an exercise today to start your streak, " + userName + "!"
++          : "🔥 " + streak + (streak === 1 ? " day" : " days") + " in a row! Keep it going, " + userName + "!" },
+       { id: "exercises", x: 200, y: 175, w: 170, h: 72,
+-        msg: "⭐ You've finished " + exercises + " exercises. Awesome!" },
++        msg: exercises === 0
++          ? "⭐ Finish your first exercise to get started!"
++          : "⭐ You've finished " + exercises + (exercises === 1 ? " exercise" : " exercises") + ". Awesome!" },
+ 
+       // games
+       { id: "brush", x: 20,  y: 265, w: 170, h: 170, color: LIGHT_BLUE,
+@@ -1864,7 +1901,7 @@ function homePage() {
+       textAlign(LEFT, CENTER);
+       textStyle(BOLD);
+       textSize(22);
+-      text(streak + " days", -32, -9);
++      text(streak + (streak === 1 ? " day" : " days"), -32, -9);
+       textStyle(NORMAL);
+       fill(GRAY);
+       textSize(14);
+@@ -1883,7 +1920,7 @@ function homePage() {
+       textStyle(NORMAL);
+       fill(GRAY);
+       textSize(14);
+-      text("exercises", -28, 14);
++      text(exercises === 1 ? "exercise" : "exercises", -28, 14);
+     }
+ 
+     else if (it.label) {           // the 4 game cards
+@@ -3842,6 +3879,14 @@ function traceResultPage() {
+ 
+     allDone = passed && result.level === 3 && result.path === 3;
+ 
++    // a passed round counts as one finished exercise (only counted once per result)
++    if (passed && !result.counted) {
++      countExercise(user);
++      result.counted = true;
++      user.lastTrace = result;
++      saveUser(user);
++    }
++
+     // confetti pieces (only when they passed)
+     if (passed) {
+       for (let i = 0; i < 60; i++) {
+@@ -5085,6 +5130,14 @@ function carResultPage() {
+ 
+     allDone = passed && result.level === CAR_LEVELS.length - 1 && result.round === 3;
+ 
++    // a passed round counts as one finished exercise (only counted once per result)
++    if (passed && !result.counted) {
++      countExercise(user);
++      result.counted = true;
++      user.lastCar = result;
++      saveUser(user);
++    }
++
+     // confetti pieces (only when they passed)
+     if (passed) {
+       for (let i = 0; i < 60; i++) {

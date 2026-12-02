@@ -1729,13 +1729,15 @@ function homePage() {
 
   // ---------- User info (change these later) ----------
   let userName = "Jay";
+  let streak = 0;
+  let exercises = 0;
   try {
     // use the first name typed on the Create Account page, if there is one
     let saved = JSON.parse(localStorage.getItem("tinyTouchUser")) || {};
     if (saved.firstName) userName = saved.firstName;
+    streak = currentStreak(saved);
+    exercises = saved.exercises || 0;
   } catch (e) {}
-  let streak = 10;
-  let exercises = 28;
 
   // ---------- Things you can tap ----------
   let items = [];
@@ -1773,9 +1775,13 @@ function homePage() {
 
       // stats
       { id: "streak",    x: 20,  y: 175, w: 170, h: 72,
-        msg: "🔥 " + streak + " days in a row! Keep it going, " + userName + "!" },
+        msg: streak === 0
+          ? "🔥 Finish an exercise today to start your streak, " + userName + "!"
+          : "🔥 " + streak + (streak === 1 ? " day" : " days") + " in a row! Keep it going, " + userName + "!" },
       { id: "exercises", x: 200, y: 175, w: 170, h: 72,
-        msg: "⭐ You've finished " + exercises + " exercises. Awesome!" },
+        msg: exercises === 0
+          ? "⭐ Finish your first exercise to get started!"
+          : "⭐ You've finished " + exercises + (exercises === 1 ? " exercise" : " exercises") + ". Awesome!" },
 
       // games
       { id: "brush", x: 20,  y: 265, w: 170, h: 170, color: LIGHT_BLUE,
@@ -1864,7 +1870,7 @@ function homePage() {
       textAlign(LEFT, CENTER);
       textStyle(BOLD);
       textSize(22);
-      text(streak + " days", -32, -9);
+      text(streak + (streak === 1 ? " day" : " days"), -32, -9);
       textStyle(NORMAL);
       fill(GRAY);
       textSize(14);
@@ -1883,7 +1889,7 @@ function homePage() {
       textStyle(NORMAL);
       fill(GRAY);
       textSize(14);
-      text("exercises", -28, 14);
+      text(exercises === 1 ? "exercise" : "exercises", -28, 14);
     }
 
     else if (it.label) {           // the 4 game cards
@@ -3842,6 +3848,14 @@ function traceResultPage() {
 
     allDone = passed && result.level === 3 && result.path === 3;
 
+    // a passed round counts as one finished exercise (only counted once per result)
+    if (passed && !result.counted) {
+      countExercise(user);
+      result.counted = true;
+      user.lastTrace = result;
+      saveUser(user);
+    }
+
     // confetti pieces (only when they passed)
     if (passed) {
       for (let i = 0; i < 60; i++) {
@@ -5084,6 +5098,14 @@ function carResultPage() {
     else if (passed) stars = 1;
 
     allDone = passed && result.level === CAR_LEVELS.length - 1 && result.round === 3;
+
+    // a passed round counts as one finished exercise (only counted once per result)
+    if (passed && !result.counted) {
+      countExercise(user);
+      result.counted = true;
+      user.lastCar = result;
+      saveUser(user);
+    }
 
     // confetti pieces (only when they passed)
     if (passed) {

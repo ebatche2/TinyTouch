@@ -11,6 +11,7 @@ canvas{display:block;touch-action:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
 <script src="game-music.js?v=4"></script>
+<script src="counters.js?v=1"></script>
 <script src="https://unpkg.com/ml5@1.2.2/dist/ml5.min.js"></script>
 </head>
 <body>
@@ -380,6 +381,7 @@ function finish() {
     localStorage.setItem('fms', JSON.stringify(b));
   } catch (e) {}
   res = {acc, sec, st, best, at: millis()};
+  if (st >= 2) recordExercise();   // 2+ stars is the "Great Job" result, so it counts as one exercise
 }
 function draw() {
   btns = [];

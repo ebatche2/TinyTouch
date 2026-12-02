@@ -428,6 +428,7 @@ function finish(ranOutOfTime) {
     catch { storageAvailable = false; }
   }
   screen = "results";
+  if (resultInfo().score >= 70) recordExercise();   // the "passed" result counts as one exercise
 }
 
 function accuracy() {
@@ -489,14 +490,15 @@ function drawResults() {
   if (finalRound) words((newBest ? "New personal best!  " : "Best: ") + personalBest + "%" + (storageAvailable ? "" : " (this visit only)"), center, 558, 14, GREEN, true);
   else words("Fresh positions in the next round.", center, 558, 14, MUTED);
 
-  button(finalRound ? "Play Again" : "Next Round", 30, 584, 330, 56, "primary", () => {
+  button(finalRound ? "Play Again" : "Next Round", 30, 574, 330, 52, "primary", () => {
     if (roundNumber === 3) startSession();
     else { roundNumber++; startRound(); }
   });
-  button(finalRound ? "Choose Level" : "Retry Round", 30, 652, 330, 56, "secondary", () => {
+  button(finalRound ? "Choose Level" : "Retry Round", 30, 632, 330, 52, "secondary", () => {
     if (roundNumber === 3) screen = "levels";
     else startRound(false);
   });
+  button("Home", 30, 690, 330, 52, "secondary", () => requestLeave("home"));
 }
 
 // The happy / sad star from the Car Obstacles results page
