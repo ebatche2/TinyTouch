@@ -4618,6 +4618,7 @@ function carPlayPage() {
   let ticks = 0;          // counts only while the finger is holding the car
   let roadOffset = 0;     // scrolls the lane dashes
   let flash = 0;          // red flash after a bump
+  let bumpMsg = 0;        // how long the "Bump!" message stays up (frames; 60 frames is about 1 second)
   let holding = false;    // is the finger on the car right now?
   let paused = false;
   let finished = false;
@@ -4668,6 +4669,7 @@ function carPlayPage() {
     closeCalls = 0;
     ticks = 0;
     flash = 0;
+    bumpMsg = 0;
     holding = false;
     paused = false;
     finished = false;
@@ -4696,6 +4698,7 @@ function carPlayPage() {
       rect(0, 0, width, height);
       flash--;
     }
+    if (bumpMsg > 0) bumpMsg--;
 
     drawTopBar();
     drawHint();
@@ -4750,6 +4753,7 @@ function carPlayPage() {
         passed++;
         bumps++;
         flash = 20;
+        bumpMsg = 100;    // the message stays up longer than the red flash
         buzz();
       }
 
@@ -4877,7 +4881,7 @@ function carPlayPage() {
   function drawHint() {
     let msg = "";
     let bad = false;
-    if (flash > 0 && !finished) { msg = "Bump! Steer away from the cones"; bad = true; }
+    if (bumpMsg > 0 && !finished) { msg = "Bump! Steer away from the cones"; bad = true; }
     else if (!holding && !finished && ticks === 0) msg = "Touch the car and hold to start";
     else if (!holding && !finished) msg = "Touch the car to keep going";
     if (msg === "") return;
