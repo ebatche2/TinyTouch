@@ -2,17 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=390, viewport-fit=cover">
 <title>Tiny Touch</title>
 <style>
 html,body{margin:0;padding:0}
-#app{width:390px}
-canvas{display:block;touch-action:none}
+#app{width:390px;margin:0 auto}
+canvas{display:block;margin:0 auto;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
 <script src="game-music.js?v=4"></script>
 <script src="counters.js?v=1"></script>
-<script src="https://unpkg.com/ml5@1.2.2/dist/ml5.min.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -26,23 +25,45 @@ const LV = [
   {name:'Easy', n:3, w:108, h:170, k:350, items:1, color:'#7DD87A', dark:'#2EAD5B'},
   {name:'Medium', n:4, w:80, h:150, k:500, items:1, color:'#FFE07A', dark:'#D9A400'},
   {name:'Hard', n:6, w:52, h:130, k:700, items:2, color:'#FFB27A', dark:'#E07020'}];
-let scr = 'select', mode = 'camera', level = 0, teeth = [], btns = [], paused = false;
-let cam = null, handPose, hands = [];
+// phones and tablets start on touch controls; the Camera option is still there
+let scr = 'select', mode = (navigator.maxTouchPoints > 0) ? 'mouse' : 'camera', level = 0, teeth = [], btns = [], paused = false;
+let cam = null, handPose, hands = [], camLoading = false, lastTap = 0;
 let last = null, sx = 0, sy = 0, onT = 0, tot = 0, t0 = 0, seen = 0, doneAt = 0, res = null;
 
-function preload() { handPose = ml5.handPose(); }
 function setup() {
-  createCanvas(W, H).parent('app');
+  const c = createCanvas(W, H);
+  c.parent('app');
   textFont('Arial');
   noStroke();
+  // react to the very first touch (phones were needing a second tap)
+  c.elt.addEventListener('pointerdown', e => {
+    const r = c.elt.getBoundingClientRect();
+    lastTap = millis();
+    tapAt((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
+  });
 }
 function gotHands(r) { hands = r; }
+
+// The hand-tracking library (ml5) is only downloaded when the player picks Camera,
+// so the game still opens if it cannot load. If it fails, we switch to touch controls.
+function loadScript(src, onLoad, onFail) {
+  const s = document.createElement('script');
+  s.src = src; s.onload = onLoad; s.onerror = onFail;
+  document.head.appendChild(s);
+}
 function startCam() {
-  if (mode !== 'camera' || cam) return;
-  cam = createCapture(VIDEO);
-  cam.size(640, 480);
-  cam.hide();
-  handPose.detectStart(cam, gotHands);
+  if (mode !== 'camera' || cam || camLoading) return;
+  camLoading = true;
+  loadScript('https://unpkg.com/ml5@1.2.2/dist/ml5.min.js', () => {
+    try {
+      handPose = ml5.handPose(() => {
+        cam = createCapture(VIDEO);
+        cam.size(640, 480);
+        cam.hide();
+        handPose.detectStart(cam, gotHands);
+      });
+    } catch (e) { mode = 'mouse'; camLoading = false; }
+  }, () => { mode = 'mouse'; camLoading = false; });
 }
 
 // ---------- helpers ----------
@@ -199,11 +220,16 @@ function getPos() {
   }
   return null;
 }
-function mousePressed() {
+// Presses whichever button is at (x, y)
+function tapAt(x, y) {
   for (let i = btns.length - 1; i >= 0; i--) {
     const b = btns[i];
-    if (mouseX > b.x && mouseX < b.x + b.w && mouseY > b.y && mouseY < b.y + b.h) { b.fn(); break; }
+    if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { b.fn(); break; }
   }
+}
+function mousePressed() {
+  if (millis() - lastTap < 700) return;   // this press was already handled by pointerdown
+  tapAt(mouseX, mouseY);
 }
 
 // ---------- screens ----------
@@ -274,6 +300,7 @@ function how() {
   txt('How to play', W / 2, 470, 19, NAVY, CENTER);
   txt('Move your finger back and forth\nover the teeth until they sparkle.', W / 2, 512, 16, MUTED, CENTER, 400);
   if (mode === 'camera') txt('Hold one hand up to the camera.', W / 2, 543, 13, MUTED, CENTER, 400);
+  else txt('Stay on the teeth to get a higher score.', W / 2, 543, 13, MUTED, CENTER, 400);
 
   // how to control it
   toggle('Camera', 30, 560, 160, 44, mode === 'camera', () => mode = 'camera');
@@ -357,7 +384,7 @@ function drawResult() {
   starBuddy(W / 2, 190 + sin(frameCount * 0.08) * 6, passed);
   txt(['Keep going!', 'Nice work!', 'Great Job!'][res.st - 1], W / 2, 335, 34, NAVY, CENTER);
   for (let i = 0; i < 3; i++) star(W / 2 - 70 + i * 70, i === 1 ? 392 : 400, 28, i < res.st ? GOLD : STAR_OFF);
-  txt('Accuracy', W / 2, 452, 17, MUTED, CENTER, 400);
+  txt('Accuracy (brushing that stayed on the teeth)', W / 2, 452, 15, MUTED, CENTER, 400);
   txt(res.acc + '%', W / 2, 486, 30, passed ? GREEN : RED, CENTER);
   txt('Time ' + res.sec + 's  ·  ' + LV[level].name + ', ' + LV[level].n * 2 + ' teeth', W / 2, 514, 14, MUTED, CENTER, 400);
   txt(res.st === 3 ? 'Smooth, steady strokes.' : 'Try shorter strokes that stay on the teeth.', W / 2, 536, 14, MUTED, CENTER, 400);

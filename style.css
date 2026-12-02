@@ -4,6 +4,11 @@ html, body {
 }
 canvas {
   display: block;
+  margin: 0 auto;                    /* centers the 390px phone-sized screens on a wide window */
+  -webkit-touch-callout: none;       /* iPhone: no pop-up bubble when you press and hold */
+  -webkit-user-select: none;         /* iPhone: no text selection / magnifier while pressing */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;   /* no grey flash when tapping */
 }
 
 /* Tiny Touch styles */
